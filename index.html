@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calendário de Férias 2027 — Portugal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f4f4f5;
+      color: #18181b;
+    }
+
+    /* Estilo para dias de férias em conjunto (degradê diagonal entre azul e rosa) */
+    .bg-together {
+      background: linear-gradient(135deg, #3b82f6 0%, #3b82f6 48%, #ec4899 52%, #ec4899 100%);
+      color: white;
+    }
+
+    /* Animação suave para os dias */
+    .day-cell {
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+    .day-cell:hover {
+      transform: scale(1.08);
+      z-index: 20;
+    }
+
+    /* Tooltip personalizado */
+    .tooltip {
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      pointer-events: none;
+    }
+    .day-cell:hover .tooltip {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    /* Toast de notificações */
+    #toast {
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Cabeçalho Principal -->
+  <header class="bg-white border-b border-zinc-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-purple-700 text-white flex items-center justify-center shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">Calendário de Férias 2027</h1>
+            <p class="text-xs sm:text-sm text-zinc-500">Feriados Nacionais de Portugal &bull; Sincronização em tempo real</p>
+          </div>
+        </div>
+
+        <!-- Estado de ligação & Botões de Ação -->
+        <div class="flex items-center gap-3 flex-wrap">
+          <div id="sync-status" class="flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-zinc-100 text-zinc-600">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span>A ligar...</span>
+          </div>
+          <button id="open-annual-summary-btn" type="button" class="text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-900 transition flex items-center gap-1.5 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-purple-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            Ver Férias e Eventos
+          </button>
+          <button id="open-events-btn" class="text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 transition flex items-center gap-1.5 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Novo Evento
+          </button>
+          <button id="export-sheets-csv-btn" type="button" class="text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 transition flex items-center gap-1.5 shadow-sm" title="Descarregar CSV para importar ou colar no Google Sheets">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Exportar Sheets (CSV)
+          </button>
+          <button id="sheets-sync-btn" type="button" class="text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 transition flex items-center gap-1.5 shadow-sm" title="Configurar envio automático para Google Sheets via Apps Script">
+            <span>Auto-Sheets</span>
+          </button>
+          <button id="edit-names-btn" class="text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 transition flex items-center gap-1.5 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+            Personalizar Nomes
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <!-- Resumo / Estatísticas + Legenda + Barra de Marcação -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Estatísticas -->
+      <div class="lg:col-span-5 grid grid-cols-3 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-zinc-200 shadow-sm">
+          <div class="flex items-center gap-2 text-xs font-medium text-blue-700 mb-1">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+            <span id="stat-p1-name">Pedro</span>
+          </div>
+          <p id="stat-p1-days" class="text-2xl font-bold text-zinc-900">0</p>
+          <p class="text-[11px] text-zinc-500">dias úteis</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-zinc-200 shadow-sm">
+          <div class="flex items-center gap-2 text-xs font-medium text-pink-700 mb-1">
+            <span class="w-2.5 h-2.5 rounded-full bg-pink-500"></span>
+            <span id="stat-p2-name">Cristina</span>
+          </div>
+          <p id="stat-p2-days" class="text-2xl font-bold text-zinc-900">0</p>
+          <p class="text-[11px] text-zinc-500">dias úteis</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-zinc-200 shadow-sm">
+          <div class="flex items-center gap-2 text-xs font-medium text-purple-700 mb-1">
+            <span class="w-2.5 h-2.5 rounded-full bg-together"></span>
+            <span>Em conjunto</span>
+          </div>
+          <p id="stat-together-days" class="text-2xl font-bold text-zinc-900">0</p>
+          <p class="text-[11px] text-zinc-500">dias úteis</p>
+        </div>
+
+        <!-- Legenda compacta -->
+        <div class="col-span-3 bg-white rounded-2xl px-4 py-3 border border-zinc-200 shadow-sm flex items-center flex-wrap gap-x-4 gap-y-2 text-xs text-zinc-600">
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-purple-700 inline-block"></span>Feriado nacional</span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-[#a3c253]/85 inline-block"></span>Fim de semana</span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-blue-500 inline-block"></span><span id="legend-p1-name">Pedro</span></span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-pink-500 inline-block"></span><span id="legend-p2-name">Cristina</span></span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-together inline-block"></span>Ambos</span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-orange-500 inline-block"></span>Eventos Pedro</span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-emerald-600 inline-block"></span>Jogos Sporting</span>
+          <span class="flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-red-500 inline-block"></span>Eventos Cristina</span>
+        </div>
+      </div>
+
+      <!-- Barra de Marcação Rápida -->
+      <div class="lg:col-span-7 bg-white rounded-2xl p-4 border border-zinc-200 shadow-sm space-y-3">
+        <div class="grid grid-cols-3 gap-2">
+          <button id="select-p1" type="button" data-person="p1" class="person-btn p-2.5 rounded-xl border-2 border-blue-500 bg-blue-50 text-blue-800 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-sm">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+            <span id="btn-p1-name">Pedro</span>
+          </button>
+          <button id="select-p2" type="button" data-person="p2" class="person-btn p-2.5 rounded-xl border-2 border-transparent bg-zinc-100 text-zinc-600 hover:bg-zinc-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+            <span class="w-2.5 h-2.5 rounded-full bg-pink-500"></span>
+            <span id="btn-p2-name">Cristina</span>
+          </button>
+          <button id="select-both" type="button" data-person="both" class="person-btn p-2.5 rounded-xl border-2 border-transparent bg-zinc-100 text-zinc-600 hover:bg-zinc-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition">
+            <span class="w-2.5 h-2.5 rounded-full bg-together"></span>
+            <span>Ambos</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+          <div class="sm:col-span-3">
+            <label for="range-start" class="block text-[11px] font-medium text-zinc-500 mb-1">Início</label>
+            <input type="date" id="range-start" value="2027-08-02" min="2027-01-01" max="2027-12-31" class="w-full px-2.5 py-2 rounded-xl border border-zinc-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" />
+          </div>
+          <div class="sm:col-span-3">
+            <label for="range-end" class="block text-[11px] font-medium text-zinc-500 mb-1">Fim</label>
+            <input type="date" id="range-end" value="2027-08-06" min="2027-01-01" max="2027-12-31" class="w-full px-2.5 py-2 rounded-xl border border-zinc-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" />
+          </div>
+          <div class="sm:col-span-3">
+            <label for="range-note" class="block text-[11px] font-medium text-zinc-500 mb-1">Descrição</label>
+            <input type="text" id="range-note" maxlength="60" placeholder="Ex: Algarve" class="w-full px-2.5 py-2 rounded-xl border border-zinc-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" />
+          </div>
+          <div class="sm:col-span-3 flex gap-1.5">
+            <button id="add-range-btn" type="button" class="flex-1 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs sm:text-sm font-semibold transition shadow-sm">Marcar</button>
+            <button id="remove-range-btn" type="button" class="px-2.5 py-2 rounded-xl border border-zinc-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-zinc-600 text-xs sm:text-sm font-medium transition" title="Limpar período">Limpar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Secção Resumo de Períodos Planeados -->
+    <section class="bg-white rounded-2xl p-5 border border-zinc-200 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-zinc-900">Resumo de Períodos Planeados</h2>
+          <p class="text-xs text-zinc-500">Vista tabular por pessoa: Cristina, Pedro e Ambos.</p>
+        </div>
+        <span id="periods-count-badge" class="self-start sm:self-auto text-xs font-medium px-3 py-1 rounded-full bg-zinc-100 text-zinc-600">0 períodos</span>
+      </div>
+      <div class="overflow-x-auto rounded-xl border border-zinc-200">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-zinc-50/90 border-b border-zinc-200 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <th class="py-2.5 px-4 w-36 sm:w-44">Quem</th>
+              <th class="py-2.5 px-4">Períodos</th>
+              <th class="py-2.5 px-4 w-24 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody id="periods-summary" class="divide-y divide-zinc-100 text-xs">
+            <!-- Gerado dinamicamente -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Resumo Anual Recolhível (abre apenas ao clicar em "Ver Férias e Eventos") -->
+    <section id="annual-summary-panel" class="hidden bg-white rounded-2xl p-5 border border-purple-200 shadow-sm space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-zinc-900">Resumo Anual de Férias (2027)</h2>
+          <p class="text-xs text-zinc-500">Visão geral de todas as férias já marcadas no ano, separadas por coletivas e individuais, com as respetivas descrições.</p>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+          <span id="annual-summary-total" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-zinc-900 text-white">0 dias úteis no total</span>
+          <button id="close-annual-summary-btn" type="button" class="text-zinc-400 hover:text-zinc-700 p-1.5 rounded-lg hover:bg-zinc-100 transition" aria-label="Fechar resumo">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Coletivas (Em conjunto) -->
+        <div class="rounded-2xl border border-purple-200 bg-purple-50/40 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-purple-900 flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-together shrink-0"></span>
+              <span>Em Conjunto</span>
+            </h3>
+            <span id="summary-both-days" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800">0 dias</span>
+          </div>
+          <ul id="summary-both-list" class="space-y-2 text-xs"></ul>
+        </div>
+
+        <!-- Individuais Pessoa 1 -->
+        <div class="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-blue-900 flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-blue-500 shrink-0"></span>
+              <span id="summary-p1-title">Pedro</span>
+            </h3>
+            <span id="summary-p1-days" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">0 dias</span>
+          </div>
+          <ul id="summary-p1-list" class="space-y-2 text-xs"></ul>
+        </div>
+
+        <!-- Individuais Pessoa 2 -->
+        <div class="rounded-2xl border border-pink-200 bg-pink-50/40 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-pink-900 flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-pink-500 shrink-0"></span>
+              <span id="summary-p2-title">Cristina</span>
+            </h3>
+            <span id="summary-p2-days" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-800">0 dias</span>
+          </div>
+          <ul id="summary-p2-list" class="space-y-2 text-xs"></ul>
+        </div>
+      </div>
+
+      <!-- Outros Eventos Personalizados -->
+      <div class="pt-4 border-t border-zinc-100 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-zinc-900 flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-emerald-500 shrink-0"></span>
+            <span>Outros Eventos Personalizados</span>
+          </h3>
+          <span id="summary-events-count" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-600">0 eventos</span>
+        </div>
+        <div id="summary-events-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Grelha dos 12 Meses de 2027 -->
+    <section id="calendar-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+      <!-- Os meses são gerados dinamicamente por JavaScript -->
+    </section>
+  </main>
+
+  <!-- Modal de Escolha Inicial ao Clicar num Dia -->
+  <div id="choice-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-zinc-200 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="choice-modal-title" class="text-lg font-bold text-zinc-900">O que pretende marcar?</h2>
+          <p id="choice-modal-subtitle" class="text-xs text-zinc-500 mt-0.5"></p>
+        </div>
+        <button id="close-choice-modal-btn" type="button" class="text-zinc-400 hover:text-zinc-700 p-1 rounded-lg hover:bg-zinc-100 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3">
+        <button id="choose-vacation-btn" type="button" class="w-full p-4 rounded-xl border-2 border-blue-100 bg-blue-50/70 hover:bg-blue-50 hover:border-blue-400 transition flex items-center gap-3 text-left">
+          <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-blue-950">Férias</p>
+            <p class="text-xs text-blue-800/80">Marcar dia ou período com descrição</p>
+          </div>
+        </button>
+
+        <button id="choose-custom-event-btn" type="button" class="w-full p-4 rounded-xl border-2 border-emerald-100 bg-emerald-50/70 hover:bg-emerald-50 hover:border-emerald-400 transition flex items-center gap-3 text-left">
+          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+          </div>
+          <div>
+            <p class="text-sm font-bold text-emerald-950">Evento Personalizado</p>
+            <p class="text-xs text-emerald-800/80">Jantar, cinema, consulta, aniversário...</p>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Detalhes / Descrição do Dia -->
+  <div id="day-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-zinc-200 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="day-modal-title" class="text-lg font-bold text-zinc-900">Detalhes do Dia</h2>
+          <p id="day-modal-subtitle" class="text-xs text-zinc-500 mt-0.5"></p>
+        </div>
+        <button id="close-day-modal-btn" type="button" class="text-zinc-400 hover:text-zinc-700 p-1 rounded-lg hover:bg-zinc-100 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Secção Pedro -->
+      <div id="modal-p1-card" class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-100 space-y-2.5 transition-all">
+        <label class="flex items-center justify-between cursor-pointer">
+          <span class="flex items-center gap-2 text-sm font-semibold text-blue-900">
+            <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+            <span id="modal-p1-label">Pedro</span>
+            <span id="modal-p1-active-badge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-600 text-white">Selecionado</span>
+          </span>
+          <input type="checkbox" id="modal-p1-check" class="w-4 h-4 accent-blue-600 rounded cursor-pointer" />
+        </label>
+        <input type="text" id="modal-p1-note" maxlength="60" placeholder="Descrição / motivo para este dia..."
+          class="w-full px-3 py-2 rounded-lg border border-blue-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+      </div>
+
+      <!-- Secção Cristina -->
+      <div id="modal-p2-card" class="p-3.5 rounded-xl bg-pink-50/70 border border-pink-100 space-y-2.5 transition-all">
+        <label class="flex items-center justify-between cursor-pointer">
+          <span class="flex items-center gap-2 text-sm font-semibold text-pink-900">
+            <span class="w-3 h-3 rounded-full bg-pink-500"></span>
+            <span id="modal-p2-label">Cristina</span>
+            <span id="modal-p2-active-badge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full bg-pink-600 text-white">Selecionada</span>
+          </span>
+          <input type="checkbox" id="modal-p2-check" class="w-4 h-4 accent-pink-600 rounded cursor-pointer" />
+        </label>
+        <input type="text" id="modal-p2-note" maxlength="60" placeholder="Descrição / motivo para este dia..."
+          class="w-full px-3 py-2 rounded-lg border border-pink-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-pink-500" />
+      </div>
+
+      <!-- Aplicar a todo o período seguido -->
+      <label class="flex items-start gap-2.5 p-3 rounded-xl bg-zinc-50 border border-zinc-200 cursor-pointer">
+        <input type="checkbox" id="modal-apply-period" class="mt-0.5 w-4 h-4 accent-zinc-900 rounded cursor-pointer" />
+        <span class="text-xs text-zinc-700 leading-relaxed">
+          <strong>Aplicar descrição a todo o período seguido</strong><br />
+          <span class="text-zinc-500">Atualiza automaticamente os dias úteis consecutivos marcados para a mesma pessoa.</span>
+        </span>
+      </label>
+
+      <!-- Seletor de Data de Fim para marcar um período diretamente no modal -->
+      <div class="p-3 rounded-xl bg-purple-50/60 border border-purple-100 space-y-2">
+        <label for="modal-end-date" class="flex items-center justify-between text-xs font-semibold text-purple-900">
+          <span>Termina no dia <span class="font-normal text-purple-700">(opcional — período)</span></span>
+          <button id="modal-reset-single-day" type="button" class="text-[11px] font-medium text-purple-600 hover:underline">Apenas 1 dia</button>
+        </label>
+        <input type="date" id="modal-end-date" min="2027-01-01" max="2027-12-31"
+          class="w-full px-3 py-2 rounded-lg border border-purple-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" />
+        <p class="text-[11px] text-purple-700/80">Se escolheres uma data posterior, marca todos os dias úteis desse intervalo com a mesma descrição.</p>
+      </div>
+
+      <!-- Eventos personalizados deste dia -->
+      <div class="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-zinc-700">Eventos neste dia</span>
+          <button id="modal-add-event-btn" type="button" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline">
+            + Adicionar evento
+          </button>
+        </div>
+        <div id="modal-day-events-list" class="space-y-1.5 text-xs"></div>
+      </div>
+
+      <div class="pt-1 flex justify-end gap-2">
+        <button id="cancel-day-btn" type="button" class="px-4 py-2 rounded-xl border border-zinc-200 text-sm font-medium text-zinc-600 hover:bg-zinc-50 transition">Cancelar</button>
+        <button id="save-day-btn" type="button" class="px-4 py-2 rounded-xl bg-zinc-900 text-sm font-medium text-white hover:bg-zinc-800 transition shadow-sm">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal para Criar / Editar Evento Personalizado -->
+  <div id="event-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-zinc-200 space-y-4">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-zinc-900">Evento Personalizado</h2>
+          <p class="text-xs text-zinc-500">Jantar, cinema, aniversário, consulta, etc.</p>
+        </div>
+        <button id="close-event-modal-btn" type="button" class="text-zinc-400 hover:text-zinc-700 p-1 rounded-lg hover:bg-zinc-100">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="event-date-input" class="block text-xs font-medium text-zinc-700 mb-1">Data</label>
+          <input type="date" id="event-date-input" min="2027-01-01" max="2027-12-31"
+            class="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="event-title-input" class="block text-xs font-medium text-zinc-700 mb-1">Descrição do Evento</label>
+          <input type="text" id="event-title-input" maxlength="50" placeholder="Ex: Jantar de aniversário, Ida ao cinema..."
+            class="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div>
+          <label for="event-category-select" class="block text-xs font-medium text-zinc-700 mb-1">Tipo / Cor Predefinida</label>
+          <select id="event-category-select"
+            class="w-full px-3 py-2 rounded-xl border border-zinc-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="p1_event|#f97316">Evento Pedro</option>
+            <option value="sporting|#16a34a">Jogos Sporting Pedro</option>
+            <option value="p2_event|#ef4444">Evento Cristina</option>
+            <option value="custom|">Cor personalizada</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-700 mb-1.5">Cor do Evento</label>
+          <div class="flex items-center gap-2 flex-wrap">
+            <input type="color" id="event-color-input" value="#f97316"
+              class="w-10 h-9 rounded-lg border border-zinc-300 cursor-pointer bg-white p-0.5" />
+            <div class="flex items-center gap-1.5" id="event-color-presets">
+              <button type="button" data-color="#f97316" data-category="p1_event" class="w-6 h-6 rounded-full bg-[#f97316] border-2 border-white ring-1 ring-zinc-300 hover:scale-110 transition" title="Eventos Pedro (Laranja)"></button>
+              <button type="button" data-color="#16a34a" data-category="sporting" class="w-6 h-6 rounded-full bg-[#16a34a] border-2 border-white ring-1 ring-zinc-300 hover:scale-110 transition" title="Jogos Sporting Pedro (Verde)"></button>
+              <button type="button" data-color="#ef4444" data-category="p2_event" class="w-6 h-6 rounded-full bg-[#ef4444] border-2 border-white ring-1 ring-zinc-300 hover:scale-110 transition" title="Eventos Cristina (Vermelho)"></button>
+              <button type="button" data-color="#3b82f6" data-category="custom" class="w-6 h-6 rounded-full bg-[#3b82f6] border-2 border-white ring-1 ring-zinc-300 hover:scale-110 transition" title="Azul"></button>
+              <button type="button" data-color="#ec4899" data-category="custom" class="w-6 h-6 rounded-full bg-[#ec4899] border-2 border-white ring-1 ring-zinc-300 hover:scale-110 transition" title="Rosa"></button>
+              <button type="button" data-color="#18181b" data-category="custom" class="w-6 h-6 rounded-full bg-[#18181b] border-2 border-white ring-1 ring-zinc-300 hover:scale-110 transition" title="Preto"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-1 flex justify-end gap-2">
+        <button id="cancel-event-btn" type="button" class="px-4 py-2 rounded-xl border border-zinc-200 text-sm font-medium text-zinc-600 hover:bg-zinc-50">Cancelar</button>
+        <button id="save-event-btn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-sm font-medium text-white shadow-sm">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal para Personalizar Nomes -->
+  <div id="names-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-zinc-200">
+      <h2 class="text-lg font-bold text-zinc-900 mb-1">Personalizar Nomes</h2>
+      <p class="text-xs text-zinc-500 mb-4">Altere os nomes apresentados no calendário e nas estatísticas.</p>
+      <div class="space-y-3">
+        <div>
+          <label for="input-p1-name" class="block text-xs font-medium text-zinc-700 mb-1">Pessoa 1 (Azul)</label>
+          <input type="text" id="input-p1-name" maxlength="20" class="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ex: Pedro" />
+        </div>
+        <div>
+          <label for="input-p2-name" class="block text-xs font-medium text-zinc-700 mb-1">Pessoa 2 (Cor-de-rosa)</label>
+          <input type="text" id="input-p2-name" maxlength="20" class="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-pink-500" placeholder="Ex: Cristina" />
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="cancel-names-btn" class="px-4 py-2 rounded-xl border border-zinc-200 text-sm font-medium text-zinc-600 hover:bg-zinc-50">Cancelar</button>
+        <button id="save-names-btn" class="px-4 py-2 rounded-xl bg-zinc-900 text-sm font-medium text-white hover:bg-zinc-800">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Ligação Automática ao Google Sheets -->
+  <div id="sheets-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-zinc-200 space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-zinc-900">Sincronização Automática (Sheets)</h2>
+        <p class="text-xs text-zinc-500 mt-0.5">Cola o URL de uma Web App do Google Apps Script para enviar alterações automaticamente após cada guardar.</p>
+      </div>
+      <div>
+        <label for="sheets-webhook-input" class="block text-xs font-medium text-zinc-700 mb-1">URL do Webhook (Apps Script)</label>
+        <input type="url" id="sheets-webhook-input" placeholder="https://script.google.com/macros/s/.../exec"
+          class="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="cancel-sheets-btn" type="button" class="px-4 py-2 rounded-xl border border-zinc-200 text-sm font-medium text-zinc-600 hover:bg-zinc-50">Cancelar</button>
+        <button id="save-sheets-btn" type="button" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-sm font-medium text-white">Guardar URL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Notificação -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 bg-zinc-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg opacity-0 translate-y-4 pointer-events-none">
+    Guardado com sucesso!
+  </div>
+
+  <!-- Lógica da Aplicação + Firebase Firestore -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const YEAR = 2027;
+    const MONTHS_PT = [
+      "JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL",
+      "MAIO", "JUNHO", "JULHO", "AGOSTO",
+      "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"
+    ];
+    const WEEKDAYS_PT = ["S", "T", "Q", "Q", "S", "S", "D"];
+
+    const HOLIDAYS_2027 = {
+      "2027-01-01": "Ano Novo",
+      "2027-03-26": "Sexta-feira Santa",
+      "2027-03-28": "Páscoa",
+      "2027-04-25": "Dia da Liberdade",
+      "2027-05-01": "Dia do Trabalhador",
+      "2027-05-27": "Corpo de Deus",
+      "2027-06-10": "Dia de Portugal",
+      "2027-08-15": "Assunção de Nossa Senhora",
+      "2027-10-05": "Implantação da República",
+      "2027-11-01": "Todos os Santos",
+      "2027-12-01": "Restauração da Independência",
+      "2027-12-08": "Imaculada Conceição",
+      "2027-12-25": "Natal"
+    };
+
+    let activePerson = "p1";
+    let selectedModalDate = null;
+    let isSyncingModalNotes = false;
+    let state = {
+      names: { p1: "Pedro", p2: "Cristina" },
+      p1: [],
+      p2: [],
+      notes: { p1: {}, p2: {} },
+      events: []
+    };
+
+    let db = null;
+    let auth = null;
+    let user = null;
+    let docRef = null;
+    const appId = typeof __app_id !== "undefined" ? __app_id : "calendario-ferias-2027";
+
+    function formatDate(year, monthIndex, day) {
+      const m = String(monthIndex + 1).padStart(2, "0");
+      const d = String(day).padStart(2, "0");
+      return `${year}-${m}-${d}`;
+    }
+
+    function isWeekend(year, monthIndex, day) {
+      const dayOfWeek = new Date(year, monthIndex, day).getDay();
+      return dayOfWeek === 0 || dayOfWeek === 6;
+    }
+
+    function isHoliday(dateStr) {
+      return Object.prototype.hasOwnProperty.call(HOLIDAYS_2027, dateStr);
+    }
+
+    function isWorkingDay(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      return !isWeekend(y, m - 1, d) && !isHoliday(dateStr);
+    }
+
+    function formatDisplayDate(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const shortMonths = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+      return `${d} ${shortMonths[m - 1]}`;
+    }
+
+    function formatFullDatePT(dateStr) {
+      const [y, m, d] = dateStr.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const wdNames = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+      return `${wdNames[dt.getDay()]}, ${d} de ${MONTHS_PT[m - 1].toLowerCase()} de ${y}`;
+    }
+
+    function getConsecutiveWorkingDays(personKey, dateStr) {
+      const personSet = new Set(state[personKey]);
+      if (!personSet.has(dateStr)) return [dateStr];
+
+      const stepWorkingDay = (str, delta) => {
+        const dt = new Date(str + "T00:00:00");
+        do {
+          dt.setDate(dt.getDate() + delta);
+          if (dt.getFullYear() !== YEAR) return null;
+        } while (!isWorkingDay(formatDate(dt.getFullYear(), dt.getMonth(), dt.getDate())));
+        return formatDate(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      };
+
+      const result = new Set([dateStr]);
+      let curr = dateStr;
+      while (true) {
+        const prev = stepWorkingDay(curr, -1);
+        if (prev && personSet.has(prev)) { result.add(prev); curr = prev; } else break;
+      }
+      curr = dateStr;
+      while (true) {
+        const next = stepWorkingDay(curr, 1);
+        if (next && personSet.has(next)) { result.add(next); curr = next; } else break;
+      }
+      return Array.from(result).sort();
+    }
+
+    function getDatesInRange(startStr, endStr) {
+      const dates = [];
+      const start = new Date(startStr + "T00:00:00");
+      const end = new Date(endStr + "T00:00:00");
+      if (isNaN(start.getTime()) || isNaN(end.getTime()) || start > end) return dates;
+      const current = new Date(start);
+      while (current <= end) {
+        if (current.getFullYear() === YEAR) {
+          dates.push(formatDate(current.getFullYear(), current.getMonth(), current.getDate()));
+        }
+        current.setDate(current.getDate() + 1);
+      }
+      return dates;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.remove("opacity-0", "translate-y-4");
+      toast.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-4");
+        toast.classList.remove("opacity-100", "translate-y-0");
+      }, 2400);
+    }
+
+    function updateSyncStatus(status, text) {
+      const el = document.getElementById("sync-status");
+      if (status === "online") {
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>${text}</span>`;
+        el.className = "flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700";
+      } else if (status === "offline") {
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-zinc-400"></span><span>${text}</span>`;
+        el.className = "flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-zinc-100 text-zinc-600";
+      } else {
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span>${text}</span>`;
+        el.className = "flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-amber-50 text-amber-700";
+      }
+    }
+
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === "undefined") {
+          updateSyncStatus("offline", "Modo local");
+          renderAll();
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        user = auth.currentUser;
+        if (!user) {
+          updateSyncStatus("offline", "Modo local");
+          renderAll();
+          return;
+        }
+
+        docRef = doc(db, "artifacts", appId, "public", "data", "calendario2027", "partilhado");
+        onSnapshot(docRef, (snapshot) => {
+          if (snapshot.exists()) {
+            const data = snapshot.data();
+            state.names = data.names || { p1: "Pedro", p2: "Cristina" };
+            state.p1 = Array.isArray(data.p1) ? data.p1 : [];
+            state.p2 = Array.isArray(data.p2) ? data.p2 : [];
+            state.notes = {
+              p1: (data.notes && data.notes.p1) ? data.notes.p1 : {},
+              p2: (data.notes && data.notes.p2) ? data.notes.p2 : {}
+            };
+            state.events = Array.isArray(data.events) ? data.events : [];
+          }
+          updateSyncStatus("online", "Sincronizado");
+          renderAll();
+        }, (error) => {
+          console.error("Erro no Firestore onSnapshot:", error);
+          updateSyncStatus("offline", "Erro de ligação");
+          renderAll();
+        });
+      } catch (err) {
+        console.error("Erro ao iniciar Firebase:", err);
+        updateSyncStatus("offline", "Modo local");
+        renderAll();
+      }
+    }
+
+    async function saveState() {
+      renderAll();
+      syncToSheetsWebhook();
+      if (!docRef || !user) return;
+      try {
+        await setDoc(docRef, {
+          names: state.names,
+          p1: state.p1,
+          p2: state.p2,
+          notes: state.notes,
+          events: state.events,
+          updatedAt: Date.now()
+        });
+      } catch (err) {
+        console.error("Erro ao guardar no Firestore:", err);
+        showToast("Erro ao sincronizar dados.");
+      }
+    }
+
+    const SHEETS_WEBHOOK_KEY = "calendario_2027_sheets_webhook";
+    function getSheetsWebhook() {
+      try { return localStorage.getItem(SHEETS_WEBHOOK_KEY) || ""; } catch (_) { return ""; }
+    }
+    async function syncToSheetsWebhook() {
+      const url = getSheetsWebhook().trim();
+      if (!url) return;
+      try {
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            updatedAt: new Date().toISOString(),
+            names: state.names,
+            p1: state.p1,
+            p2: state.p2,
+            notes: state.notes,
+            events: state.events
+          })
+        });
+      } catch (err) {
+        console.warn("Falha ao enviar para Google Sheets webhook:", err);
+      }
+    }
+
+    function renderAll() {
+      updateLabels();
+      updateStats();
+      renderCalendar();
+      renderPeriodsSummary();
+      renderAnnualSummary();
+    }
+
+    function updateLabels() {
+      document.getElementById("stat-p1-name").textContent = state.names.p1;
+      document.getElementById("stat-p2-name").textContent = state.names.p2;
+      document.getElementById("btn-p1-name").textContent = state.names.p1;
+      document.getElementById("btn-p2-name").textContent = state.names.p2;
+      document.getElementById("legend-p1-name").textContent = state.names.p1;
+      document.getElementById("legend-p2-name").textContent = state.names.p2;
+      document.getElementById("modal-p1-label").textContent = state.names.p1;
+      document.getElementById("modal-p2-label").textContent = state.names.p2;
+      document.getElementById("summary-p1-title").textContent = state.names.p1;
+      document.getElementById("summary-p2-title").textContent = state.names.p2;
+    }
+
+    function updateStats() {
+      const p1Set = new Set(state.p1);
+      const p2Set = new Set(state.p2);
+      let p1Count = 0, p2Count = 0, togetherCount = 0;
+      p1Set.forEach(d => { if (isWorkingDay(d)) { p1Count++; if (p2Set.has(d)) togetherCount++; } });
+      p2Set.forEach(d => { if (isWorkingDay(d)) p2Count++; });
+      document.getElementById("stat-p1-days").textContent = p1Count;
+      document.getElementById("stat-p2-days").textContent = p2Count;
+      document.getElementById("stat-together-days").textContent = togetherCount;
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById("calendar-grid");
+      grid.innerHTML = "";
+      const p1Set = new Set(state.p1);
+      const p2Set = new Set(state.p2);
+
+      for (let month = 0; month < 12; month++) {
+        const card = document.createElement("div");
+        card.className = "bg-white rounded-2xl p-4 border border-zinc-200 shadow-sm flex flex-col";
+
+        const title = document.createElement("h3");
+        title.className = "text-xs font-bold tracking-widest text-zinc-500 text-center mb-3";
+        title.textContent = MONTHS_PT[month];
+        card.appendChild(title);
+
+        const weekdaysRow = document.createElement("div");
+        weekdaysRow.className = "grid grid-cols-7 gap-1 mb-1.5";
+        WEEKDAYS_PT.forEach((wd, idx) => {
+          const wdEl = document.createElement("div");
+          wdEl.className = `text-[11px] font-semibold text-center ${idx >= 5 ? "text-[#7c9a32]" : "text-zinc-400"}`;
+          wdEl.textContent = wd;
+          weekdaysRow.appendChild(wdEl);
+        });
+        card.appendChild(weekdaysRow);
+
+        const daysGrid = document.createElement("div");
+        daysGrid.className = "grid grid-cols-7 gap-1";
+
+        const firstDayJS = new Date(YEAR, month, 1).getDay();
+        const startOffset = firstDayJS === 0 ? 6 : firstDayJS - 1;
+        const daysInMonth = new Date(YEAR, month + 1, 0).getDate();
+
+        for (let i = 0; i < startOffset; i++) {
+          const empty = document.createElement("div");
+          empty.className = "aspect-square";
+          daysGrid.appendChild(empty);
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dateStr = formatDate(YEAR, month, day);
+          const weekend = isWeekend(YEAR, month, day);
+          const holidayName = HOLIDAYS_2027[dateStr];
+          const hasP1 = p1Set.has(dateStr);
+          const hasP2 = p2Set.has(dateStr);
+          const noteP1 = hasP1 ? (state.notes.p1[dateStr] || "").trim() : "";
+          const noteP2 = hasP2 ? (state.notes.p2[dateStr] || "").trim() : "";
+          const hasAnyNote = Boolean(noteP1 || noteP2);
+          const dayEvents = state.events.filter(ev => ev.date === dateStr);
+
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "day-cell relative aspect-square rounded-md text-xs font-medium flex items-center justify-center cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-purple-400";
+
+          let tooltipParts = [];
+          if (holidayName) {
+            cell.classList.add("bg-purple-700", "text-white", "font-bold", "shadow-sm");
+            tooltipParts.push(`Feriado: ${holidayName}`);
+          } else if (hasP1 && hasP2) {
+            cell.classList.add("bg-together", "font-bold", "shadow-sm");
+            tooltipParts.push(`Férias: ${state.names.p1} & ${state.names.p2}`);
+          } else if (hasP1) {
+            cell.classList.add("bg-blue-500", "text-white", "font-semibold", "shadow-sm");
+            tooltipParts.push(`Férias: ${state.names.p1}`);
+          } else if (hasP2) {
+            cell.classList.add("bg-pink-500", "text-white", "font-semibold", "shadow-sm");
+            tooltipParts.push(`Férias: ${state.names.p2}`);
+          } else if (dayEvents.length > 0) {
+            cell.style.backgroundColor = dayEvents[0].color;
+            cell.classList.add("text-white", "font-semibold", "shadow-sm");
+          } else if (weekend) {
+            cell.classList.add("bg-[#a3c253]/85", "text-zinc-800");
+            tooltipParts.push("Fim de semana");
+          } else {
+            cell.classList.add("bg-zinc-200/70", "text-zinc-700", "hover:bg-zinc-300/80");
+          }
+
+          if (noteP1 && noteP2 && noteP1 === noteP2) tooltipParts.push(`Nota: ${noteP1}`);
+          else {
+            if (noteP1) tooltipParts.push(`${state.names.p1}: ${noteP1}`);
+            if (noteP2) tooltipParts.push(`${state.names.p2}: ${noteP2}`);
+          }
+
+          if (dayEvents.length > 0) {
+            dayEvents.forEach(ev => {
+              tooltipParts.push(`<span class="inline-block w-2 h-2 rounded-full mr-1 align-middle" style="background:${ev.color}"></span>${ev.title}`);
+            });
+          }
+
+          if (hasAnyNote) {
+            const noteDot = document.createElement("span");
+            noteDot.className = "absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-amber-300 ring-1 ring-black/20";
+            cell.appendChild(noteDot);
+          }
+
+          if (dayEvents.length > 0 && (holidayName || hasP1 || hasP2 || dayEvents.length > 1)) {
+            const dotsWrap = document.createElement("div");
+            dotsWrap.className = "absolute bottom-0.5 left-1/2 -translate-x-1/2 flex items-center gap-0.5";
+            dayEvents.slice(0, 3).forEach(ev => {
+              const dot = document.createElement("span");
+              dot.className = "w-1.5 h-1.5 rounded-full ring-1 ring-white/80";
+              dot.style.backgroundColor = ev.color;
+              dotsWrap.appendChild(dot);
+            });
+            cell.appendChild(dotsWrap);
+          }
+
+          const textSpan = document.createElement("span");
+          textSpan.textContent = day;
+          cell.appendChild(textSpan);
+
+          if (dayEvents.length > 0) {
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.title = `Eliminar evento: ${dayEvents[0].title}`;
+            delBtn.className = "hidden group-hover:flex hover:flex absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-red-600 text-white items-center justify-center shadow ring-1 ring-white hover:bg-red-700 z-30 transition";
+            delBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>`;
+            cell.classList.add("group");
+            delBtn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              const removeIds = new Set(dayEvents.map(ev => ev.id));
+              state.events = state.events.filter(ev => !removeIds.has(ev.id));
+              saveState();
+              showToast("Evento eliminado.");
+            });
+            cell.appendChild(delBtn);
+          }
+
+          if (tooltipParts.length > 0) {
+            const tooltip = document.createElement("div");
+            tooltip.className = "tooltip absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1.5 bg-zinc-900 text-white text-[10px] leading-snug font-medium rounded-lg whitespace-normal w-max max-w-[190px] text-center shadow-lg z-30";
+            tooltip.innerHTML = tooltipParts.join("<br />");
+            cell.appendChild(tooltip);
+          }
+
+          cell.addEventListener("click", () => openChoiceModal(dateStr));
+          daysGrid.appendChild(cell);
+        }
+
+        card.appendChild(daysGrid);
+        grid.appendChild(card);
+      }
+    }
+
+    function renderPeriodsSummary() {
+      const container = document.getElementById("periods-summary");
+      const badge = document.getElementById("periods-count-badge");
+      container.innerHTML = "";
+
+      const p1Set = new Set(state.p1.filter(isWorkingDay));
+      const p2Set = new Set(state.p2.filter(isWorkingDay));
+
+      const isNextWorkingDay = (d1, d2) => {
+        const dt = new Date(d1 + "T00:00:00");
+        do { dt.setDate(dt.getDate() + 1); } while (!isWorkingDay(formatDate(dt.getFullYear(), dt.getMonth(), dt.getDate())));
+        return formatDate(dt.getFullYear(), dt.getMonth(), dt.getDate()) === d2;
+      };
+
+      const groupPersonExclusivePeriods = (personKey, otherSet) => {
+        const dates = [...state[personKey]].filter(d => isWorkingDay(d) && !otherSet.has(d)).sort();
+        const periods = [];
+        let current = null;
+        for (const dateStr of dates) {
+          const note = (state.notes[personKey][dateStr] || "").trim();
+          if (current && current.note === note && isNextWorkingDay(current.end, dateStr)) {
+            current.end = dateStr; current.dates.push(dateStr);
+          } else {
+            current = { personKey, start: dateStr, end: dateStr, dates: [dateStr], note };
+            periods.push(current);
+          }
+        }
+        return periods;
+      };
+
+      const bothDates = [...p1Set].filter(d => p2Set.has(d)).sort();
+      const bothPeriods = [];
+      let currentBoth = null;
+      for (const dateStr of bothDates) {
+        const n1 = (state.notes.p1[dateStr] || "").trim();
+        const n2 = (state.notes.p2[dateStr] || "").trim();
+        const note = n1 && n2 && n1 !== n2 ? `${state.names.p1}: ${n1} | ${state.names.p2}: ${n2}` : (n1 || n2 || "");
+        if (currentBoth && currentBoth.note === note && isNextWorkingDay(currentBoth.end, dateStr)) {
+          currentBoth.end = dateStr; currentBoth.dates.push(dateStr);
+        } else {
+          currentBoth = { personKey: "both", start: dateStr, end: dateStr, dates: [dateStr], note };
+          bothPeriods.push(currentBoth);
+        }
+      }
+
+      const p1Periods = groupPersonExclusivePeriods("p1", p2Set);
+      const p2Periods = groupPersonExclusivePeriods("p2", p1Set);
+      const totalPeriods = bothPeriods.length + p1Periods.length + p2Periods.length;
+      badge.textContent = totalPeriods === 1 ? "1 período" : `${totalPeriods} períodos`;
+
+      const rowsConfig = [
+        { key: "p2", label: state.names.p2, dotClass: "bg-pink-500", rowClass: "bg-pink-50/25", pillClass: "bg-pink-50 text-pink-950 border-pink-200", countClass: "text-pink-700", periods: p2Periods },
+        { key: "p1", label: state.names.p1, dotClass: "bg-blue-500", rowClass: "bg-blue-50/25", pillClass: "bg-blue-50 text-blue-950 border-blue-200", countClass: "text-blue-700", periods: p1Periods },
+        { key: "both", label: "Ambos", dotClass: "bg-together", rowClass: "bg-purple-50/25", pillClass: "bg-purple-50 text-purple-950 border-purple-200", countClass: "text-purple-800", periods: bothPeriods }
+      ];
+
+      rowsConfig.forEach(rowCfg => {
+        const tr = document.createElement("tr");
+        tr.className = `${rowCfg.rowClass} align-top`;
+        const totalDays = rowCfg.periods.reduce((acc, p) => acc + p.dates.length, 0);
+
+        const whoTd = document.createElement("td");
+        whoTd.className = "py-3.5 px-4 font-bold text-zinc-900 whitespace-nowrap";
+        whoTd.innerHTML = `<span class="inline-flex items-center gap-2"><span class="w-3 h-3 rounded-full ${rowCfg.dotClass}"></span><span>${rowCfg.label}</span></span>`;
+
+        const periodsTd = document.createElement("td");
+        periodsTd.className = "py-3 px-4";
+        if (rowCfg.periods.length === 0) {
+          periodsTd.innerHTML = `<span class="text-zinc-400 italic">Sem férias marcadas</span>`;
+        } else {
+          const chipsWrap = document.createElement("div");
+          chipsWrap.className = "flex flex-wrap gap-2";
+          rowCfg.periods.forEach(period => {
+            const dateLabel = period.start === period.end ? formatDisplayDate(period.start) : `${formatDisplayDate(period.start)} – ${formatDisplayDate(period.end)}`;
+            const chip = document.createElement("div");
+            chip.className = `inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border ${rowCfg.pillClass}`;
+            chip.innerHTML = `<span class="font-bold">${dateLabel}</span><span class="opacity-70">(${period.dates.length}d)</span>${period.note ? `<span class="px-1.5 py-0.5 rounded-md bg-white/80 text-[11px]">${period.note}</span>` : ""}`;
+            chipsWrap.appendChild(chip);
+          });
+          periodsTd.appendChild(chipsWrap);
+        }
+
+        const totalTd = document.createElement("td");
+        totalTd.className = `py-3.5 px-4 text-right font-bold whitespace-nowrap ${rowCfg.countClass}`;
+        totalTd.textContent = `${totalDays} ${totalDays === 1 ? "dia" : "dias"}`;
+
+        tr.appendChild(whoTd);
+        tr.appendChild(periodsTd);
+        tr.appendChild(totalTd);
+        container.appendChild(tr);
+      });
+    }
+
+    function groupDatesIntoPeriods(dates, noteResolver) {
+      const sorted = [...dates].sort();
+      if (sorted.length === 0) return [];
+      const isNextWorkingDay = (d1, d2) => {
+        const dt = new Date(d1 + "T00:00:00");
+        do { dt.setDate(dt.getDate() + 1); } while (!isWorkingDay(formatDate(dt.getFullYear(), dt.getMonth(), dt.getDate())));
+        return formatDate(dt.getFullYear(), dt.getMonth(), dt.getDate()) === d2;
+      };
+      const periods = [];
+      let current = null;
+      for (const dateStr of sorted) {
+        const note = noteResolver(dateStr);
+        if (current && current.note === note && isNextWorkingDay(current.end, dateStr)) {
+          current.end = dateStr; current.dates.push(dateStr);
+        } else {
+          current = { start: dateStr, end: dateStr, dates: [dateStr], note };
+          periods.push(current);
+        }
+      }
+      return periods;
+    }
+
+    function renderAnnualSummary() {
+      const p1Set = new Set(state.p1.filter(isWorkingDay));
+      const p2Set = new Set(state.p2.filter(isWorkingDay));
+      const bothDates = [], p1OnlyDates = [], p2OnlyDates = [];
+      p1Set.forEach(d => { if (p2Set.has(d)) bothDates.push(d); else p1OnlyDates.push(d); });
+      p2Set.forEach(d => { if (!p1Set.has(d)) p2OnlyDates.push(d); });
+
+      const bothPeriods = groupDatesIntoPeriods(bothDates, d => {
+        const n1 = (state.notes.p1[d] || "").trim();
+        const n2 = (state.notes.p2[d] || "").trim();
+        return n1 && n2 && n1 !== n2 ? `${state.names.p1}: ${n1} | ${state.names.p2}: ${n2}` : (n1 || n2 || "");
+      });
+      const p1OnlyPeriods = groupDatesIntoPeriods(p1OnlyDates, d => (state.notes.p1[d] || "").trim());
+      const p2OnlyPeriods = groupDatesIntoPeriods(p2OnlyDates, d => (state.notes.p2[d] || "").trim());
+
+      const getEventCategoryMeta = (ev) => {
+        const cat = ev.category || (ev.color === "#f97316" ? "p1_event" : ev.color === "#16a34a" ? "sporting" : ev.color === "#ef4444" ? "p2_event" : "custom");
+        if (cat === "p1_event") return { owner: "p1", label: "Evento Pedro", color: ev.color || "#f97316", badgeClass: "bg-orange-100 text-orange-800" };
+        if (cat === "sporting") return { owner: "p1", label: "SPORTING", color: ev.color || "#16a34a", badgeClass: "bg-emerald-100 text-emerald-800" };
+        if (cat === "p2_event") return { owner: "p2", label: "Evento Cristina", color: ev.color || "#ef4444", badgeClass: "bg-red-100 text-red-800" };
+        return { owner: "both", label: "Personalizado", color: ev.color || "#18181b", badgeClass: "bg-zinc-200 text-zinc-800" };
+      };
+
+      const sortedEvents = [...state.events].sort((a, b) => a.date.localeCompare(b.date));
+      const p1Events = sortedEvents.filter(ev => getEventCategoryMeta(ev).owner === "p1");
+      const p2Events = sortedEvents.filter(ev => getEventCategoryMeta(ev).owner === "p2");
+      const otherEvents = sortedEvents.filter(ev => getEventCategoryMeta(ev).owner === "both");
+
+      const totalUniqueDays = bothDates.length + p1OnlyDates.length + p2OnlyDates.length;
+      document.getElementById("annual-summary-total").textContent = `${totalUniqueDays} dias úteis • ${sortedEvents.length} eventos`;
+
+      const fillList = (listId, badgeId, periods, totalDays, emptyMsg, accentClass, personEvents) => {
+        const ul = document.getElementById(listId);
+        document.getElementById(badgeId).textContent = `${totalDays} dias • ${personEvents.length} eventos`;
+        ul.innerHTML = "";
+        if (periods.length === 0 && personEvents.length === 0) {
+          ul.innerHTML = `<li class="text-zinc-400 italic py-2">${emptyMsg}</li>`;
+          return;
+        }
+        periods.forEach(p => {
+          const dateLabel = p.start === p.end ? formatDisplayDate(p.start) : `${formatDisplayDate(p.start)} – ${formatDisplayDate(p.end)}`;
+          const li = document.createElement("li");
+          li.className = "bg-white rounded-xl p-2.5 border border-zinc-200/80 shadow-sm space-y-0.5";
+          li.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="font-bold text-zinc-900">${dateLabel}</span><span class="text-[10px] font-semibold ${accentClass}">${p.dates.length}d</span></div><p class="text-zinc-700">${p.note || "Sem descrição"}</p>`;
+          ul.appendChild(li);
+        });
+        personEvents.forEach(ev => {
+          const meta = getEventCategoryMeta(ev);
+          const li = document.createElement("li");
+          li.className = "bg-white rounded-xl p-2.5 border border-zinc-200/80 shadow-sm flex items-center justify-between gap-2";
+          li.innerHTML = `<div class="min-w-0"><div class="flex items-center gap-1.5 flex-wrap"><span class="w-2.5 h-2.5 rounded-full" style="background:${meta.color}"></span><span class="font-bold text-zinc-900">${formatDisplayDate(ev.date)}</span><span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${meta.badgeClass}">${meta.label}</span></div><p class="text-zinc-700 truncate mt-0.5">${ev.title}</p></div>`;
+          ul.appendChild(li);
+        });
+      };
+
+      fillList("summary-both-list", "summary-both-days", bothPeriods, bothDates.length, "Ainda sem férias em conjunto.", "text-purple-700", []);
+      fillList("summary-p1-list", "summary-p1-days", p1OnlyPeriods, p1OnlyDates.length, `Sem dias para ${state.names.p1}.`, "text-blue-700", p1Events);
+      fillList("summary-p2-list", "summary-p2-days", p2OnlyPeriods, p2OnlyDates.length, `Sem dias para ${state.names.p2}.`, "text-pink-700", p2Events);
+
+      const evList = document.getElementById("summary-events-list");
+      document.getElementById("summary-events-count").textContent = `${sortedEvents.length} eventos`;
+      evList.innerHTML = otherEvents.length === 0
+        ? `<p class="col-span-full text-zinc-400 italic py-1">Sem outros eventos personalizados.</p>`
+        : otherEvents.map(ev => `<div class="flex items-center gap-2 bg-zinc-50 border border-zinc-200 rounded-xl p-2.5"><span class="w-3 h-3 rounded-full" style="background:${ev.color}"></span><div><p class="font-bold text-zinc-900">${ev.title}</p><p class="text-[11px] text-zinc-500">${formatDisplayDate(ev.date)}</p></div></div>`).join("");
+    }
+
+    const annualSummaryPanel = document.getElementById("annual-summary-panel");
+    document.getElementById("open-annual-summary-btn").addEventListener("click", () => {
+      renderAnnualSummary();
+      annualSummaryPanel.classList.toggle("hidden");
+    });
+    document.getElementById("close-annual-summary-btn").addEventListener("click", () => annualSummaryPanel.classList.add("hidden"));
+
+    const choiceModal = document.getElementById("choice-modal");
+    const dayModal = document.getElementById("day-modal");
+    function openChoiceModal(dateStr) {
+      selectedModalDate = dateStr;
+      document.getElementById("choice-modal-subtitle").textContent = formatFullDatePT(dateStr);
+      choiceModal.classList.remove("hidden"); choiceModal.classList.add("flex");
+    }
+    function closeChoiceModal() { choiceModal.classList.add("hidden"); choiceModal.classList.remove("flex"); }
+    document.getElementById("close-choice-modal-btn").addEventListener("click", closeChoiceModal);
+    document.getElementById("choose-vacation-btn").addEventListener("click", () => { const d = selectedModalDate; closeChoiceModal(); if (d) openDayModal(d); });
+    document.getElementById("choose-custom-event-btn").addEventListener("click", () => { const d = selectedModalDate; closeChoiceModal(); openEventModal(d || "2027-01-15"); });
+
+    function openDayModal(dateStr) {
+      selectedModalDate = dateStr;
+      document.getElementById("day-modal-title").textContent = formatFullDatePT(dateStr);
+      document.getElementById("modal-p1-check").checked = state.p1.includes(dateStr) || activePerson === "p1" || activePerson === "both";
+      document.getElementById("modal-p2-check").checked = state.p2.includes(dateStr) || activePerson === "p2" || activePerson === "both";
+      document.getElementById("modal-p1-note").value = state.notes.p1[dateStr] || "";
+      document.getElementById("modal-p2-note").value = state.notes.p2[dateStr] || "";
+      document.getElementById("modal-end-date").min = dateStr;
+      document.getElementById("modal-end-date").value = dateStr;
+      dayModal.classList.remove("hidden"); dayModal.classList.add("flex");
+    }
+    function closeDayModal() { dayModal.classList.add("hidden"); dayModal.classList.remove("flex"); }
+    document.getElementById("close-day-modal-btn").addEventListener("click", closeDayModal);
+    document.getElementById("cancel-day-btn").addEventListener("click", closeDayModal);
+
+    function syncSharedModalNotes(sourceKey, targetKey) {
+      const sourceInput = document.getElementById(`modal-${sourceKey}-note`);
+      const targetInput = document.getElementById(`modal-${targetKey}-note`);
+      const sourceCheck = document.getElementById(`modal-${sourceKey}-check`);
+      const targetCheck = document.getElementById(`modal-${targetKey}-check`);
+      sourceInput.addEventListener("input", () => {
+        if (isSyncingModalNotes || !sourceCheck.checked || !targetCheck.checked) return;
+        const prev = sourceInput.dataset.prevValue ?? "";
+        if (targetInput.value === "" || targetInput.value === prev) {
+          isSyncingModalNotes = true;
+          targetInput.value = sourceInput.value;
+          targetInput.dataset.prevValue = sourceInput.value;
+          isSyncingModalNotes = false;
+        }
+        sourceInput.dataset.prevValue = sourceInput.value;
+      });
+    }
+    syncSharedModalNotes("p1", "p2");
+    syncSharedModalNotes("p2", "p1");
+
+    document.getElementById("save-day-btn").addEventListener("click", () => {
+      if (!selectedModalDate) return;
+      const endInput = document.getElementById("modal-end-date").value || selectedModalDate;
+      const rangeDates = endInput > selectedModalDate ? getDatesInRange(selectedModalDate, endInput).filter(isWorkingDay) : [selectedModalDate];
+      ["p1", "p2"].forEach(personKey => {
+        const checked = document.getElementById(`modal-${personKey}-check`).checked;
+        const noteVal = document.getElementById(`modal-${personKey}-note`).value.trim();
+        const set = new Set(state[personKey]);
+        if (checked) {
+          rangeDates.forEach(d => { set.add(d); if (noteVal) state.notes[personKey][d] = noteVal; else delete state.notes[personKey][d]; });
+        } else {
+          rangeDates.forEach(d => { set.delete(d); delete state.notes[personKey][d]; });
+        }
+        state[personKey] = Array.from(set);
+      });
+      closeDayModal();
+      saveState();
+      showToast("Guardado!");
+    });
+
+    const eventModal = document.getElementById("event-modal");
+    const eventCategorySelect = document.getElementById("event-category-select");
+    const eventColorInput = document.getElementById("event-color-input");
+    function openEventModal(defaultDate = "2027-01-15") {
+      document.getElementById("event-date-input").value = defaultDate;
+      document.getElementById("event-title-input").value = "";
+      eventCategorySelect.value = "p1_event|#f97316";
+      eventColorInput.value = "#f97316";
+      eventModal.classList.remove("hidden"); eventModal.classList.add("flex");
+    }
+    function closeEventModal() { eventModal.classList.add("hidden"); eventModal.classList.remove("flex"); }
+    document.getElementById("open-events-btn").addEventListener("click", () => openEventModal("2027-01-15"));
+    document.getElementById("modal-add-event-btn").addEventListener("click", () => openEventModal(selectedModalDate || "2027-01-15"));
+    document.getElementById("close-event-modal-btn").addEventListener("click", closeEventModal);
+    document.getElementById("cancel-event-btn").addEventListener("click", closeEventModal);
+    eventCategorySelect.addEventListener("change", () => { const [, c] = eventCategorySelect.value.split("|"); if (c) eventColorInput.value = c; });
+    document.querySelectorAll("#event-color-presets button").forEach(btn => {
+      btn.addEventListener("click", () => { eventColorInput.value = btn.dataset.color; });
+    });
+    document.getElementById("save-event-btn").addEventListener("click", () => {
+      const dateStr = document.getElementById("event-date-input").value;
+      const title = document.getElementById("event-title-input").value.trim();
+      if (!dateStr || !title) { showToast("Preenche a data e a descrição."); return; }
+      state.events.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        date: dateStr,
+        title,
+        color: eventColorInput.value || "#f97316",
+        category: eventCategorySelect.value.split("|")[0] || "custom"
+      });
+      closeEventModal();
+      saveState();
+      showToast("Evento adicionado!");
+    });
+
+    document.querySelectorAll(".person-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activePerson = btn.dataset.person;
+        document.querySelectorAll(".person-btn").forEach(b => {
+          b.className = "person-btn p-2.5 rounded-xl border-2 border-transparent bg-zinc-100 text-zinc-600 hover:bg-zinc-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition";
+        });
+        btn.className = activePerson === "p1"
+          ? "person-btn p-2.5 rounded-xl border-2 border-blue-500 bg-blue-50 text-blue-800 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-sm"
+          : activePerson === "p2"
+            ? "person-btn p-2.5 rounded-xl border-2 border-pink-500 bg-pink-50 text-pink-800 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-sm"
+            : "person-btn p-2.5 rounded-xl border-2 border-purple-500 bg-purple-50 text-purple-900 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition shadow-sm";
+      });
+    });
+
+    document.getElementById("add-range-btn").addEventListener("click", () => {
+      const dates = getDatesInRange(document.getElementById("range-start").value, document.getElementById("range-end").value);
+      const noteText = document.getElementById("range-note").value.trim();
+      if (dates.length === 0) { showToast("Intervalo inválido."); return; }
+      const targets = activePerson === "both" ? ["p1", "p2"] : [activePerson];
+      targets.forEach(k => {
+        const set = new Set(state[k]);
+        dates.forEach(d => { if (isWorkingDay(d)) { set.add(d); if (noteText) state.notes[k][d] = noteText; } });
+        state[k] = Array.from(set);
+      });
+      saveState();
+      showToast("Férias marcadas!");
+    });
+
+    document.getElementById("remove-range-btn").addEventListener("click", () => {
+      const dates = new Set(getDatesInRange(document.getElementById("range-start").value, document.getElementById("range-end").value));
+      if (dates.size === 0) { showToast("Intervalo inválido."); return; }
+      const targets = activePerson === "both" ? ["p1", "p2"] : [activePerson];
+      targets.forEach(k => {
+        state[k] = state[k].filter(d => !dates.has(d));
+        dates.forEach(d => delete state.notes[k][d]);
+      });
+      saveState();
+      showToast("Período removido.");
+    });
+
+    document.getElementById("export-sheets-csv-btn").addEventListener("click", () => {
+      const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const rows = [["Tipo", "Pessoa", "Data", "Descricao", "Cor"]];
+      const p1Set = new Set(state.p1.filter(isWorkingDay));
+      const p2Set = new Set(state.p2.filter(isWorkingDay));
+      Array.from(new Set([...p1Set, ...p2Set])).sort().forEach(d => {
+        const hasP1 = p1Set.has(d), hasP2 = p2Set.has(d);
+        const n1 = (state.notes.p1[d] || "").trim(), n2 = (state.notes.p2[d] || "").trim();
+        if (hasP1 && hasP2) rows.push(["Ferias", "Ambos", d, n1 || n2, "#8b5cf6"]);
+        else if (hasP1) rows.push(["Ferias", state.names.p1, d, n1, "#3b82f6"]);
+        else if (hasP2) rows.push(["Ferias", state.names.p2, d, n2, "#ec4899"]);
+      });
+      state.events.forEach(ev => rows.push(["Evento", "Ambos", ev.date, ev.title, ev.color || ""]));
+      const blob = new Blob(["\uFEFF" + rows.map(r => r.map(esc).join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "ferias-eventos-2027-sheets.csv";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast("CSV exportado!");
+    });
+
+    const sheetsModal = document.getElementById("sheets-modal");
+    document.getElementById("sheets-sync-btn").addEventListener("click", () => {
+      document.getElementById("sheets-webhook-input").value = getSheetsWebhook();
+      sheetsModal.classList.remove("hidden"); sheetsModal.classList.add("flex");
+    });
+    document.getElementById("cancel-sheets-btn").addEventListener("click", () => { sheetsModal.classList.add("hidden"); sheetsModal.classList.remove("flex"); });
+    document.getElementById("save-sheets-btn").addEventListener("click", () => {
+      const url = document.getElementById("sheets-webhook-input").value.trim();
+      try { if (url) localStorage.setItem(SHEETS_WEBHOOK_KEY, url); else localStorage.removeItem(SHEETS_WEBHOOK_KEY); } catch (_) {}
+      sheetsModal.classList.add("hidden"); sheetsModal.classList.remove("flex");
+      showToast(url ? "Auto-Sheets ativado!" : "Auto-Sheets desativado.");
+    });
+
+    const namesModal = document.getElementById("names-modal");
+    document.getElementById("edit-names-btn").addEventListener("click", () => {
+      document.getElementById("input-p1-name").value = state.names.p1;
+      document.getElementById("input-p2-name").value = state.names.p2;
+      namesModal.classList.remove("hidden"); namesModal.classList.add("flex");
+    });
+    document.getElementById("cancel-names-btn").addEventListener("click", () => { namesModal.classList.add("hidden"); namesModal.classList.remove("flex"); });
+    document.getElementById("save-names-btn").addEventListener("click", () => {
+      state.names = {
+        p1: document.getElementById("input-p1-name").value.trim() || "Pedro",
+        p2: document.getElementById("input-p2-name").value.trim() || "Cristina"
+      };
+      namesModal.classList.add("hidden"); namesModal.classList.remove("flex");
+      saveState();
+      showToast("Nomes atualizados!");
+    });
+
+    initFirebase();
+  </script>
+</body>
+</html>
