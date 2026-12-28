@@ -99,10 +99,39 @@
             </svg>
             Personalizar Nomes
           </button>
+          <button id="logout-btn" type="button" class="hidden text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-zinc-700 transition">
+            Sair
+          </button>
         </div>
       </div>
     </div>
   </header>
+
+  <!-- Ecrã de Login (Firebase Authentication) -->
+  <div id="auth-modal" class="fixed inset-0 bg-zinc-950/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-zinc-200 space-y-4">
+      <div>
+        <h2 class="text-lg font-bold text-zinc-900">Entrar no Calendário</h2>
+        <p class="text-xs text-zinc-500 mt-0.5">Acesso reservado às contas autorizadas (Pedro e Cristina).</p>
+      </div>
+      <form id="auth-form" class="space-y-3">
+        <div>
+          <label for="auth-email" class="block text-xs font-medium text-zinc-700 mb-1">E-mail</label>
+          <input type="email" id="auth-email" required autocomplete="email" placeholder="nome@exemplo.com"
+            class="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" />
+        </div>
+        <div>
+          <label for="auth-password" class="block text-xs font-medium text-zinc-700 mb-1">Palavra-passe</label>
+          <input type="password" id="auth-password" required autocomplete="current-password" placeholder="••••••••"
+            class="w-full px-3 py-2 rounded-xl border border-zinc-300 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" />
+        </div>
+        <p id="auth-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></p>
+        <button id="auth-submit-btn" type="submit" class="w-full py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-sm font-semibold transition shadow-sm">
+          Entrar
+        </button>
+      </form>
+    </div>
+  </div>
 
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
     <!-- Resumo / Estatísticas + Legenda + Barra de Marcação -->
@@ -517,8 +546,25 @@
   <!-- Lógica da Aplicação + Firebase Firestore -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged,
+      signInAnonymously,
+      signInWithCustomToken
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAp9oBdYwFI9wXJs-obrVLCGqTZUU-CSKc",
+      authDomain: "mycalendar-fe725.firebaseapp.com",
+      projectId: "mycalendar-fe725",
+      storageBucket: "mycalendar-fe725.firebasestorage.app",
+      messagingSenderId: "589615815472",
+      appId: "1:589615815472:web:233a9858ad7ca83f9646f5",
+      measurementId: "G-14FLSY3P24"
+    };
 
     const YEAR = 2027;
     const MONTHS_PT = [
@@ -559,6 +605,7 @@
     let auth = null;
     let user = null;
     let docRef = null;
+    let unsubscribeSnapshot = null;
     const appId = typeof __app_id !== "undefined" ? __app_id : "calendario-ferias-2027";
 
     function formatDate(year, monthIndex, day) {
@@ -663,17 +710,99 @@
       }
     }
 
+    const authModal = document.getElementById("auth-modal");
+    const authForm = document.getElementById("auth-form");
+    const authError = document.getElementById("auth-error");
+    const authSubmitBtn = document.getElementById("auth-submit-btn");
+    const logoutBtn = document.getElementById("logout-btn");
+
+    function showAuthModal(message = "") {
+      if (message) {
+        authError.textContent = message;
+        authError.classList.remove("hidden");
+      } else {
+        authError.classList.add("hidden");
+      }
+      authModal.classList.remove("hidden");
+      authModal.classList.add("flex");
+    }
+
+    function hideAuthModal() {
+      authModal.classList.add("hidden");
+      authModal.classList.remove("flex");
+      authError.classList.add("hidden");
+    }
+
+    function startRealtimeSync() {
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+      docRef = doc(db, "artifacts", appId, "public", "data", "calendario2027", "partilhado");
+      unsubscribeSnapshot = onSnapshot(docRef, (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          state.names = data.names || { p1: "Pedro", p2: "Cristina" };
+          state.p1 = Array.isArray(data.p1) ? data.p1 : [];
+          state.p2 = Array.isArray(data.p2) ? data.p2 : [];
+          state.notes = {
+            p1: (data.notes && data.notes.p1) ? data.notes.p1 : {},
+            p2: (data.notes && data.notes.p2) ? data.notes.p2 : {}
+          };
+          state.events = Array.isArray(data.events) ? data.events : [];
+        }
+        updateSyncStatus("online", "Sincronizado");
+        renderAll();
+      }, (error) => {
+        console.error("Erro no Firestore onSnapshot:", error);
+        if (error && error.code === "permission-denied") {
+          updateSyncStatus("offline", "Sem permissão");
+          showAuthModal("A sua conta não tem permissão para aceder a este calendário.");
+        } else {
+          updateSyncStatus("offline", "Erro de ligação");
+        }
+        renderAll();
+      });
+    }
+
     async function initFirebase() {
       try {
-        if (typeof __firebase_config === "undefined") {
+        const hasEmbeddedConfig = Boolean(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId);
+        const hasEnvConfig = typeof __firebase_config !== "undefined";
+
+        if (!hasEmbeddedConfig && !hasEnvConfig) {
           updateSyncStatus("offline", "Modo local");
           renderAll();
           return;
         }
-        const firebaseConfig = JSON.parse(__firebase_config);
+
+        const firebaseConfig = hasEmbeddedConfig ? FIREBASE_CONFIG : JSON.parse(__firebase_config);
         const app = initializeApp(firebaseConfig);
         db = getFirestore(app);
         auth = getAuth(app);
+
+        if (hasEmbeddedConfig) {
+          onAuthStateChanged(auth, (currentUser) => {
+            user = currentUser;
+            if (user) {
+              logoutBtn.classList.remove("hidden");
+              hideAuthModal();
+              updateSyncStatus("loading", "A sincronizar...");
+              startRealtimeSync();
+            } else {
+              if (unsubscribeSnapshot) {
+                unsubscribeSnapshot();
+                unsubscribeSnapshot = null;
+              }
+              docRef = null;
+              logoutBtn.classList.add("hidden");
+              updateSyncStatus("offline", "Autenticação necessária");
+              renderAll();
+              showAuthModal();
+            }
+          });
+          return;
+        }
 
         if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
           await signInWithCustomToken(auth, __initial_auth_token);
@@ -686,31 +815,60 @@
           renderAll();
           return;
         }
-
-        docRef = doc(db, "artifacts", appId, "public", "data", "calendario2027", "partilhado");
-        onSnapshot(docRef, (snapshot) => {
-          if (snapshot.exists()) {
-            const data = snapshot.data();
-            state.names = data.names || { p1: "Pedro", p2: "Cristina" };
-            state.p1 = Array.isArray(data.p1) ? data.p1 : [];
-            state.p2 = Array.isArray(data.p2) ? data.p2 : [];
-            state.notes = {
-              p1: (data.notes && data.notes.p1) ? data.notes.p1 : {},
-              p2: (data.notes && data.notes.p2) ? data.notes.p2 : {}
-            };
-            state.events = Array.isArray(data.events) ? data.events : [];
-          }
-          updateSyncStatus("online", "Sincronizado");
-          renderAll();
-        }, (error) => {
-          console.error("Erro no Firestore onSnapshot:", error);
-          updateSyncStatus("offline", "Erro de ligação");
-          renderAll();
-        });
+        startRealtimeSync();
       } catch (err) {
         console.error("Erro ao iniciar Firebase:", err);
         updateSyncStatus("offline", "Modo local");
         renderAll();
+      }
+    }
+
+    authForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!auth) return;
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+      authError.classList.add("hidden");
+      authSubmitBtn.disabled = true;
+      authSubmitBtn.textContent = "A entrar...";
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        console.error("Erro de login:", err);
+        authError.textContent = "E-mail ou palavra-passe inválidos.";
+        authError.classList.remove("hidden");
+      } finally {
+        authSubmitBtn.disabled = false;
+        authSubmitBtn.textContent = "Entrar";
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      if (!auth) return;
+      try {
+        await signOut(auth);
+        showToast("Sessão terminada.");
+      } catch (err) {
+        console.error("Erro ao sair:", err);
+      }
+    });
+
+    async function saveState() {
+      renderAll();
+      syncToSheetsWebhook();
+      if (!docRef || !user) return;
+      try {
+        await setDoc(docRef, {
+          names: state.names,
+          p1: state.p1,
+          p2: state.p2,
+          notes: state.notes,
+          events: state.events,
+          updatedAt: Date.now()
+        });
+      } catch (err) {
+        console.error("Erro ao guardar no Firestore:", err);
+        showToast(err && err.code === "permission-denied" ? "Sem permissão para guardar." : "Erro ao sincronizar dados.");
       }
     }
 
