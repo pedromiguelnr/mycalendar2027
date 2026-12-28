@@ -872,25 +872,6 @@
       }
     }
 
-    async function saveState() {
-      renderAll();
-      syncToSheetsWebhook();
-      if (!docRef || !user) return;
-      try {
-        await setDoc(docRef, {
-          names: state.names,
-          p1: state.p1,
-          p2: state.p2,
-          notes: state.notes,
-          events: state.events,
-          updatedAt: Date.now()
-        });
-      } catch (err) {
-        console.error("Erro ao guardar no Firestore:", err);
-        showToast("Erro ao sincronizar dados.");
-      }
-    }
-
     const SHEETS_WEBHOOK_KEY = "calendario_2027_sheets_webhook";
     function getSheetsWebhook() {
       try { return localStorage.getItem(SHEETS_WEBHOOK_KEY) || ""; } catch (_) { return ""; }
