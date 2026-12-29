@@ -353,6 +353,12 @@
           </div>
         </button>
       </div>
+
+      <!-- Lista de eventos existentes neste dia (para editar ou apagar individualmente) -->
+      <div id="choice-events-section" class="hidden pt-3 border-t border-zinc-100 space-y-2">
+        <p class="text-xs font-bold text-zinc-700">Eventos existentes neste dia</p>
+        <div id="choice-events-list" class="space-y-2 max-h-48 overflow-y-auto pr-0.5"></div>
+      </div>
     </div>
   </div>
 
@@ -592,6 +598,7 @@
 
     let activePerson = "p1";
     let selectedModalDate = null;
+    let editingEventId = null;
     let isSyncingModalNotes = false;
     let state = {
       names: { p1: "Pedro", p2: "Cristina" },
@@ -1263,9 +1270,56 @@
 
     const choiceModal = document.getElementById("choice-modal");
     const dayModal = document.getElementById("day-modal");
+
+    function renderDayEventsList(containerId, dateStr, onAfterChange = null) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const dayEvents = state.events.filter(ev => ev.date === dateStr);
+      container.innerHTML = "";
+
+      if (dayEvents.length === 0) {
+        container.innerHTML = `<p class="text-zinc-400 italic py-1 text-xs">Sem eventos neste dia.</p>`;
+        return;
+      }
+
+      dayEvents.forEach(ev => {
+        const row = document.createElement("div");
+        row.className = "flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-50 border border-zinc-200";
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${ev.color || "#f97316"}"></span>
+            <span class="text-xs font-semibold text-zinc-800 truncate">${ev.title}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-action="edit" class="px-2 py-1 rounded-lg text-[11px] font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 transition">Editar</button>
+            <button type="button" data-action="delete" class="px-2 py-1 rounded-lg text-[11px] font-medium text-red-700 bg-red-50 hover:bg-red-100 transition">Apagar</button>
+          </div>
+        `;
+        row.querySelector('[data-action="edit"]').addEventListener("click", () => {
+          closeChoiceModal();
+          closeDayModal();
+          openEventModal(ev.date, ev);
+        });
+        row.querySelector('[data-action="delete"]').addEventListener("click", () => {
+          state.events = state.events.filter(item => item.id !== ev.id);
+          saveState();
+          showToast("Evento eliminado.");
+          if (onAfterChange) onAfterChange();
+        });
+        container.appendChild(row);
+      });
+    }
+
     function openChoiceModal(dateStr) {
       selectedModalDate = dateStr;
       document.getElementById("choice-modal-subtitle").textContent = formatFullDatePT(dateStr);
+      const section = document.getElementById("choice-events-section");
+      const updateSection = () => {
+        const hasEvents = state.events.some(ev => ev.date === dateStr);
+        section.classList.toggle("hidden", !hasEvents);
+        if (hasEvents) renderDayEventsList("choice-events-list", dateStr, updateSection);
+      };
+      updateSection();
       choiceModal.classList.remove("hidden"); choiceModal.classList.add("flex");
     }
     function closeChoiceModal() { choiceModal.classList.add("hidden"); choiceModal.classList.remove("flex"); }
@@ -1282,6 +1336,7 @@
       document.getElementById("modal-p2-note").value = state.notes.p2[dateStr] || "";
       document.getElementById("modal-end-date").min = dateStr;
       document.getElementById("modal-end-date").value = dateStr;
+      renderDayEventsList("modal-day-events-list", dateStr, () => renderDayEventsList("modal-day-events-list", dateStr));
       dayModal.classList.remove("hidden"); dayModal.classList.add("flex");
     }
     function closeDayModal() { dayModal.classList.add("hidden"); dayModal.classList.remove("flex"); }
@@ -1331,14 +1386,31 @@
     const eventModal = document.getElementById("event-modal");
     const eventCategorySelect = document.getElementById("event-category-select");
     const eventColorInput = document.getElementById("event-color-input");
-    function openEventModal(defaultDate = "2027-01-15") {
-      document.getElementById("event-date-input").value = defaultDate;
-      document.getElementById("event-title-input").value = "";
-      eventCategorySelect.value = "p1_event|#f97316";
-      eventColorInput.value = "#f97316";
+    const saveEventBtn = document.getElementById("save-event-btn");
+
+    function openEventModal(defaultDate = "2027-01-15", existingEvent = null) {
+      editingEventId = existingEvent ? existingEvent.id : null;
+      document.getElementById("event-date-input").value = existingEvent ? existingEvent.date : defaultDate;
+      document.getElementById("event-title-input").value = existingEvent ? existingEvent.title : "";
+
+      if (existingEvent) {
+        const cat = existingEvent.category || "custom";
+        const presetMatch = Array.from(eventCategorySelect.options).find(opt => opt.value.startsWith(`${cat}|`));
+        eventCategorySelect.value = presetMatch ? presetMatch.value : "custom|";
+        eventColorInput.value = existingEvent.color || "#f97316";
+        saveEventBtn.textContent = "Guardar Alterações";
+      } else {
+        eventCategorySelect.value = "p1_event|#f97316";
+        eventColorInput.value = "#f97316";
+        saveEventBtn.textContent = "Adicionar";
+      }
+
       eventModal.classList.remove("hidden"); eventModal.classList.add("flex");
     }
-    function closeEventModal() { eventModal.classList.add("hidden"); eventModal.classList.remove("flex"); }
+    function closeEventModal() {
+      editingEventId = null;
+      eventModal.classList.add("hidden"); eventModal.classList.remove("flex");
+    }
     document.getElementById("open-events-btn").addEventListener("click", () => openEventModal("2027-01-15"));
     document.getElementById("modal-add-event-btn").addEventListener("click", () => openEventModal(selectedModalDate || "2027-01-15"));
     document.getElementById("close-event-modal-btn").addEventListener("click", closeEventModal);
@@ -1347,20 +1419,34 @@
     document.querySelectorAll("#event-color-presets button").forEach(btn => {
       btn.addEventListener("click", () => { eventColorInput.value = btn.dataset.color; });
     });
-    document.getElementById("save-event-btn").addEventListener("click", () => {
+    saveEventBtn.addEventListener("click", () => {
       const dateStr = document.getElementById("event-date-input").value;
       const title = document.getElementById("event-title-input").value.trim();
       if (!dateStr || !title) { showToast("Preenche a data e a descrição."); return; }
-      state.events.push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        date: dateStr,
-        title,
-        color: eventColorInput.value || "#f97316",
-        category: eventCategorySelect.value.split("|")[0] || "custom"
-      });
-      closeEventModal();
-      saveState();
-      showToast("Evento adicionado!");
+
+      const category = eventCategorySelect.value.split("|")[0] || "custom";
+      const color = eventColorInput.value || "#f97316";
+
+      if (editingEventId) {
+        const idx = state.events.findIndex(ev => ev.id === editingEventId);
+        if (idx !== -1) {
+          state.events[idx] = { ...state.events[idx], date: dateStr, title, color, category };
+        }
+        closeEventModal();
+        saveState();
+        showToast("Evento atualizado!");
+      } else {
+        state.events.push({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          date: dateStr,
+          title,
+          color,
+          category
+        });
+        closeEventModal();
+        saveState();
+        showToast("Evento adicionado!");
+      }
     });
 
     document.querySelectorAll(".person-btn").forEach(btn => {
